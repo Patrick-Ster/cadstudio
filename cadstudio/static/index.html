@@ -103,7 +103,7 @@
       <button data-view="front" data-i18n="view.front"></button>
       <button data-view="top" data-i18n="view.top"></button>
       <button data-view="right" data-i18n="view.right"></button>
-      <button data-view="fit" data-i18n="view.fit"></button>
+      <button data-view="fit" data-i18n="view.fit" data-i18n-title="view.fit.title"></button>
       <span class="sep"></span>
       <button id="btnUndo" data-i18n="view.undo" data-i18n-title="view.undo.title"></button>
       <button id="btnRedo" data-i18n="view.redo" data-i18n-title="view.redo.title"></button>
@@ -124,7 +124,12 @@
       <button id="clipFlip" class="mini" data-i18n-title="view.clip.flip">⇄</button>
     </div>
     <div id="platebar">
-      <div id="plateTabs"></div>
+      <span id="plateNav">
+        <button id="platePrev" class="mini" data-i18n-title="plates.prev">◀</button>
+        <select id="plateSelect"></select>
+        <button id="plateNext" class="mini" data-i18n-title="plates.next">▶</button>
+        <button id="plateRename" class="mini" data-i18n-title="plates.rename.title">✎</button>
+      </span>
       <button id="plateAdd" class="mini" data-i18n-title="plates.add">＋</button>
       <button id="plateDel" class="mini" data-i18n-title="plates.remove">✕</button>
       <button id="plateArrange" data-i18n="plates.arrange" data-i18n-title="plates.arrange.title"></button>

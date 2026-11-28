@@ -89,9 +89,12 @@ input[type=color]{width:100%;height:30px;padding:2px}
   background:#1d2026d9;border:1px solid var(--line);border-radius:8px;padding:4px}
 #platebar button{background:var(--panel2)}
 #platebar button.mini{float:none;padding:5px 8px;font-size:13px}
-#plateTabs{display:flex;gap:4px}
-#plateTabs button.over{border-color:var(--danger)}
-#plateTabs button.on.over{color:var(--danger)}
+#plateNav{display:flex;gap:4px;align-items:center}
+#plateSelect{padding:4px 6px;max-width:260px;background:var(--panel2)}
+#plateSelect.over{border-color:var(--danger);color:var(--danger)}
+#plateSelect option{color:var(--text,#e6e6e6);background:#1d2026}
+#plateSelect option.over{color:#ff8a8c}
+#platebar{width:max-content;max-width:calc(100% - 16px);flex-wrap:wrap;justify-content:center}
 #asmPanel{position:absolute;top:44px;right:8px;z-index:2;background:#1d2026d9;border:1px solid var(--line);
   border-radius:6px;padding:6px 9px;display:flex;flex-direction:column;gap:5px;max-height:60%;overflow:auto;min-width:210px}
 #asmPanel .asmrow{display:flex;gap:6px;align-items:center}

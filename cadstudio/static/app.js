@@ -49,6 +49,8 @@ camera.position.set(-160, -220, 160);
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true; controls.dampingFactor = 0.12;
 controls.target.set(0, 0, 10);
+// zoom towards the mouse pointer (not only to the orbit centre), so details anywhere on a bed can be reached
+controls.zoomToCursor = true; controls.minDistance = 1; controls.maxDistance = 4000; controls.zoomSpeed = 1.2;
 scene.add(new THREE.HemisphereLight(0xffffff, 0x404050, 1.6));
 const sun = new THREE.DirectionalLight(0xffffff, 1.6); sun.position.set(-150, -250, 300); scene.add(sun);
 const fill = new THREE.DirectionalLight(0xffffff, 0.5); fill.position.set(200, 150, 80); scene.add(fill);
@@ -140,6 +142,31 @@ renderer.domElement.addEventListener("pointerup", (e) => {
   if (S.asm) return;  // assembly items aren't editable parts
   select(hits.length ? hits[0].object.userData.name : null);
 });
+
+// double-click: zoom in on that spot and orbit around it (a part is framed; a point on a bed becomes the centre)
+renderer.domElement.addEventListener("dblclick", (e) => {
+  if (tc.dragging) return;
+  const r = renderer.domElement.getBoundingClientRect();
+  ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ptr, camera);
+  const pool = S.asm ? asmMeshes : S.meshes;
+  const meshes = [...pool.values()].map((m) => m.mesh).filter((m) => m.visible);
+  const hits = ray.intersectObjects(bedGroup.visible ? [...meshes, bedGroup] : meshes, true);
+  if (!hits.length) return;
+  const h = hits[0];
+  if (!S.asm && h.object.userData.name && !S.measure) { focusPart(h.object.userData.name); return; }
+  zoomTo(h.point, camera.position.distanceTo(h.point) * 0.45);
+});
+function zoomTo(point, dist) {
+  const dir = camera.position.clone().sub(controls.target).normalize();
+  controls.target.copy(point);
+  camera.position.copy(point.clone().add(dir.multiplyScalar(Math.max(dist, 5))));
+}
+function focusPart(name) {
+  const m = S.meshes.get(name); if (!m) return;
+  const b = new THREE.Box3().setFromObject(m.mesh); if (b.isEmpty()) return;
+  zoomTo(b.getCenter(new THREE.Vector3()), Math.max(b.getSize(new THREE.Vector3()).length(), 10) * 1.4);
+}
 
 // ------------------------------------------------------------------ measure tool: click two points on a
 // part's surface, see the straight-line distance between them (e.g. to check a hole spacing visually)
@@ -305,7 +332,7 @@ function renderAsm() {
   $("#asmTab").classList.toggle("hidden", !items.length);
   $("#asmTab").classList.toggle("on", S.asm);
   $("#asmPanel").classList.toggle("hidden", !S.asm);
-  for (const id of ["#plateTabs", "#plateAdd", "#plateDel", "#plateArrange"]) $(id).classList.toggle("hidden", S.asm);
+  for (const id of ["#plateNav", "#plateAdd", "#plateDel", "#plateArrange"]) $(id).classList.toggle("hidden", S.asm);
   if (S.asm) $("#printBar").classList.add("hidden");
   const box = $("#asmItems"); box.innerHTML = "";
   const ghosts = asmGhosts();
@@ -999,24 +1026,38 @@ function renderPlates() {
   if (!S.project) return;
   refreshPrintBar();
   const n = plateCount(); const over = overfullPlates();
-  const box = $("#plateTabs"); box.innerHTML = "";
-  const mk = (label, k, title) => {
-    const b = document.createElement("button"); b.textContent = label; if (title) b.title = title;
-    b.classList.toggle("on", S.plate === k || (n === 1 && k === 1));
-    if (k && over.includes(k)) b.classList.add("over");
-    b.onclick = () => showPlate(k);
-    box.appendChild(b);
-  };
-  if (n > 1) mk(t("plates.all"), 0, t("plates.tab.title", { i: 0 }));
+  const sel = $("#plateSelect"); sel.innerHTML = "";
   const names = S.project.plate_names || {};
+  const opt = (k, label) => {
+    const o = document.createElement("option"); o.value = String(k); o.textContent = label;
+    if (k && over.includes(k)) o.className = "over";
+    sel.appendChild(o);
+  };
+  if (n > 1) opt(0, t("plates.all"));
   for (let i = 1; i <= n; i++) {
-    mk(t("plates.plate", { i }), i, (names[i] ? names[i] + "\n" : "") + t("plates.tab.title", { i }) + "\n" + t("plates.rename.hint"));
-    box.lastChild.ondblclick = () => renamePlate(i);
+    opt(i, (over.includes(i) ? "⚠ " : "") + t("plates.plate", { i }) + (names[i] ? " – " + names[i] : ""));
   }
+  const cur = n === 1 ? 1 : S.plate;
+  sel.value = String(cur);
+  sel.classList.toggle("over", !!cur && over.includes(cur));
+  sel.title = t("plates.select.title");
+  $("#platePrev").disabled = n <= 1 || S.plate === 0 || S.plate === 1;
+  $("#plateNext").disabled = n <= 1 || S.plate === n;
+  $("#plateRename").disabled = n > 1 && S.plate === 0;
   $("#plateDel").disabled = n <= 1;
   $("#exportPlates").classList.toggle("hidden", n <= 1);
 }
+$("#plateSelect").onchange = (e) => { showPlate(+e.target.value); e.target.blur(); };
+function stepPlate(d) {
+  const n = plateCount(); if (n <= 1) return;
+  const k = S.plate ? S.plate + d : (d > 0 ? 1 : n);
+  if (k >= 1 && k <= n) showPlate(k);
+}
+$("#platePrev").onclick = () => stepPlate(-1);
+$("#plateNext").onclick = () => stepPlate(1);
+$("#plateRename").onclick = () => renamePlate(plateCount() === 1 ? 1 : S.plate);
 async function renamePlate(i) {
+  if (!i) return;
   const cur = (S.project.plate_names || {})[i] || "";
   const name = window.prompt(t("plates.rename", { i }), cur);
   if (name === null) return;
@@ -1098,6 +1139,9 @@ window.addEventListener("keydown", (e) => {
   if (e.key === "c") $("#toggleClip").click();
   if (e.key === "f") setView("fit");
   if (/^[0-9]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) showPlate(+e.key);
+  if (e.key === "PageUp" || e.key === "[") { e.preventDefault(); stepPlate(-1); }
+  if (e.key === "PageDown" || e.key === "]") { e.preventDefault(); stepPlate(1); }
+  if (e.key === "F" && S.selected) focusPart(S.selected);
   if (e.key === "Escape") { select(null); if (S.measure) clearMeasure(); }
   if (e.key === "Delete" && S.selected) $("#pDel")?.click();
   if ((e.key === "z" || e.key === "Z") && (e.ctrlKey || e.metaKey)) { e.preventDefault(); e.shiftKey ? redo() : undo(); }

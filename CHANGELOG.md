@@ -5,6 +5,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-11-28
+
+### Added
+- Zooming in on details: the mouse wheel now zooms towards the mouse pointer instead of only to the centre of the
+  bed. Double-click a part to frame it, or a spot on a bed to zoom in and orbit around it; Shift+F frames the
+  selected part.
+- Bed selector: the row of bed tabs is replaced by a dropdown with ◀ ▶ buttons (also PageUp/PageDown or `[` `]`)
+  and a ✎ rename button, so every bed stays reachable with many beds (the tab row ran off screen at ~15 beds).
+
 ## [0.12.1] - 2026-11-27
 
 ### Fixed
