@@ -127,3 +127,8 @@ input[type=color]{width:100%;height:30px;padding:2px}
 .psform .x.on{visibility:visible}.psform .x:hover{color:var(--danger)}
 .psform .help{grid-column:1/-1;font-size:11px;color:var(--muted);margin-top:2px}
 .psform .reset{grid-column:1/-1;justify-self:start;font-size:11px;padding:2px 6px;margin-top:4px}
+#selBox{position:absolute;z-index:3;border:1px dashed #ff8a3d;background:#ff8a3d22;pointer-events:none}
+#selPanel{position:absolute;top:80px;left:50%;transform:translateX(-50%);z-index:2;display:flex;gap:6px;align-items:center;
+  background:#1d2026e6;border:1px solid #ff8a3d;border-radius:8px;padding:4px 8px;font-size:13px;white-space:nowrap}
+#selPanel button.mini{float:none;padding:4px 7px}
+.part.sel2{background:#ff8a3d14;outline:1px dashed #ff8a3d66}

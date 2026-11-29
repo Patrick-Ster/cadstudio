@@ -108,6 +108,7 @@
       <button id="btnUndo" data-i18n="view.undo" data-i18n-title="view.undo.title"></button>
       <button id="btnRedo" data-i18n="view.redo" data-i18n-title="view.redo.title"></button>
       <span class="sep"></span>
+      <button id="toggleBox" data-i18n="view.box" data-i18n-title="view.box.title"></button>
       <button id="toggleMove" data-i18n="view.move" data-i18n-title="view.move.title"></button>
       <button id="toggleRotate" data-i18n="view.rotate" data-i18n-title="view.rotate.title"></button>
       <button id="toggleResize" data-i18n="view.resize" data-i18n-title="view.resize.title"></button>
@@ -117,6 +118,13 @@
       <button id="toggleEdges" data-i18n="view.edges" data-i18n-title="view.edges.title"></button>
       <button id="toggleBed" data-i18n="view.bed" data-i18n-title="view.bed.title"></button>
       <button id="toggleClip" data-i18n="view.clip" data-i18n-title="view.clip.title"></button>
+    </div>
+    <div id="selPanel" class="hidden">
+      <span id="selCount"></span>
+      <span data-i18n="sel.to"></span>
+      <select id="selPlate"></select>
+      <button id="selMove" data-i18n="sel.move" data-i18n-title="sel.move.title"></button>
+      <button id="selClear" class="mini" data-i18n-title="sel.clear">✕</button>
     </div>
     <div id="clipPanel" class="hidden">
       <select id="clipAxis"><option value="x">X</option><option value="y">Y</option><option value="z" selected>Z</option></select>

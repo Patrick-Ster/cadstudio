@@ -198,3 +198,42 @@ def test_plate_name_api(proj):
     r = c.put("/api/plates/2/name", json={"name": "tweede"})
     assert r.status_code == 200 and r.json()["plate_names"] == {"1": "side_a", "2": "tweede"}
     assert c.put("/api/plates/5/name", json={"name": "x"}).status_code >= 400
+
+
+def test_move_to_plate_finds_free_spot(proj):
+    big = "result = Box(150, 150, 5, align=(Align.CENTER, Align.CENTER, Align.MIN))"
+    proj.upsert_part("body", code=big)
+    proj.upsert_part("wheel_1", code=SMALL, plate=2)
+    proj.upsert_part("wheel_2", code=SMALL, plate=2, location=[50, 0, 0, 0, 0, 0])
+    res = proj.move_to_plate(["wheel_1", "wheel_2"], 1)
+    assert res["warnings"] == [] and proj.part_plate("wheel_1") == proj.part_plate("wheel_2") == 1
+    a, b, body = (proj.build(n)["info"] for n in ("wheel_1", "wheel_2", "body"))
+    # kept their spacing, inside the bed, clear of the body
+    assert round(b["bbox_min"][0] - a["bbox_min"][0], 3) == 50
+    for i in (a, b):
+        assert -125 <= i["bbox_min"][0] and i["bbox_max"][0] <= 125 and -125 <= i["bbox_min"][1] <= 125
+        assert (i["bbox_max"][0] <= body["bbox_min"][0] or i["bbox_min"][0] >= body["bbox_max"][0] or
+                i["bbox_max"][1] <= body["bbox_min"][1] or i["bbox_min"][1] >= body["bbox_max"][1])
+
+
+def test_move_to_plate_no_room_and_new_plate(proj):
+    proj.upsert_part("disc", code=DISC)
+    proj.upsert_part("other", code=DISC, plate=2)
+    res = proj.move_to_plate(["other"], 1)
+    assert res["warnings"] and proj.find("other")["location"][:2] == [0, 0]
+    res = proj.move_to_plate(["other"], 3)
+    assert res["plates"] == 3 and proj.part_plate("other") == 3
+
+
+def test_move_and_batch_api(proj):
+    proj.upsert_part("a", code=SMALL, plate=2)
+    proj.upsert_part("b", code=SMALL, plate=2)
+    from cadstudio.web import app
+    c = TestClient(app)
+    r = c.post("/api/parts/move_to_plate", json={"names": ["a", "b"], "plate": 1})
+    assert r.status_code == 200 and r.json()["move"]["plate"] == 1
+    r = c.post("/api/parts/batch", json={"updates": [{"name": "a", "plate": 2, "location": [5, 0, 0]},
+                                                     {"name": "b", "plate": 2}]})
+    assert r.status_code == 200
+    assert proj.part_plate("a") == proj.part_plate("b") == 2
+    assert c.post("/api/parts/batch", json={"updates": [{"name": "nope", "plate": 1}]}).status_code == 400

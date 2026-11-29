@@ -52,7 +52,8 @@ Workflow:
    that would print in mid-air - the slicer's "floating regions" warning) and check_wall_thickness(), and fix
    what they report.
 5. Build plates: if the parts don't all fit on one 250x250 bed (e.g. two halves of a spool), put them on
-   separate plates - set_part(..., plate=2) or arrange_plates() to spread them automatically. Parts keep
+   separate plates - set_part(..., plate=2) or arrange_plates() to spread them automatically;
+   move_to_plate(names, plate) moves a group to a free spot on another plate. Parts keep
    their location relative to their own plate; the editor and export lay plates out side by side.
    Give every plate a short name of what is on it with set_plate_name(plate, name) - the slicer shows it as the
    plate name (without one, the plate is named after its parts).
@@ -353,6 +354,16 @@ def arrange_plates(names: list[str] | None = None, margin: float = 5.0) -> dict:
     move together; groups linked by part("..") references keep their position and get a plate of their own.
     names: only these parts (default: all visible, exported parts). Returns which parts are on which plate."""
     return _proj().arrange_plates(names, margin=margin)
+
+
+@mcp.tool()
+def move_to_plate(names: list[str], plate: int, place: bool = True) -> dict:
+    """Move parts to build plate `plate` (plate count + 1 adds a plate), e.g. to put the small parts of
+    plate 2 next to the big part on plate 1 so everything prints in one go. With place=True the moved parts
+    (keeping their positions relative to each other) go to the free spot on that plate closest to where they
+    were, so they don't land on the parts already there; warnings list what didn't fit. Check the result with
+    render_preview()."""
+    return _proj().move_to_plate(names, plate, place=place)
 
 
 @mcp.tool()

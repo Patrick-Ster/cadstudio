@@ -714,6 +714,102 @@ class Project:
             return {"plates": self.data["plates"],
                     "layout": {str(k): sorted(v) for k, v in sorted(layout.items())}, "warnings": warnings}
 
+    def move_to_plate(self, names: list[str], plate: int, place: bool = True, margin: float = 5.0,
+                      edge: float = 5.0) -> dict:
+        """Move parts to build plate `plate` (one past the last plate adds a plate).
+
+        With place=True each block of selected parts (the parts that came from the same plate, keeping their
+        positions relative to each other) is shifted to the free spot on the target plate closest to where it
+        was, so it doesn't land on the parts already there. Parts linked by part("..") references keep their
+        position (moving them would change the geometry of the referencing part). If a block doesn't fit
+        anywhere it keeps its position and a warning says so.
+        """
+        with LOCK:
+            names = list(dict.fromkeys(names))
+            if not names:
+                raise PartError("No parts given")
+            for n in names:
+                self.find(n)
+            plate = int(plate)
+            if not 1 <= plate <= min(MAX_PLATES, self.plate_count + 1):
+                raise PartError(f"Plate {plate} does not exist (there are {self.plate_count}; "
+                                f"{self.plate_count + 1} adds one)")
+            if plate > self.plate_count:
+                self.data["plates"] = plate
+            specs = {p["name"]: {**PART_DEFAULTS, **p} for p in self.parts}
+            linked = set()
+            for n, sp in specs.items():
+                for ref in PART_REF.findall(sp.get("code") or ""):
+                    if ref in specs:
+                        linked.update((n, ref))
+            infos = {n: self.build(n)["info"] for n in specs}
+            moving = set(names)
+            # obstacles: footprints of the visible, built parts already on the target plate
+            obstacles = []
+            for n, sp in specs.items():
+                i = infos[n]
+                if n in moving or int(sp["plate"]) != plate or not sp["visible"] or not i.get("ok"):
+                    continue
+                obstacles.append((i["bbox_min"][0] - margin, i["bbox_min"][1] - margin,
+                                  i["bbox_max"][0] + margin, i["bbox_max"][1] + margin))
+            blocks: dict[int, list[str]] = {}
+            for n in names:
+                blocks.setdefault(int(specs[n]["plate"]), []).append(n)
+            half_w, half_d = BED[0] / 2 - edge, BED[1] / 2 - edge
+            moves: dict[str, tuple[float, float]] = {}
+            warnings = []
+
+            def free(x0, y0, x1, y1):
+                if x0 < -half_w - 1e-6 or y0 < -half_d - 1e-6 or x1 > half_w + 1e-6 or y1 > half_d + 1e-6:
+                    return False
+                return not any(x0 < b[2] and b[0] < x1 and y0 < b[3] and b[1] < y1 for b in obstacles)
+
+            for members in blocks.values():
+                ok = [m for m in members if infos[m].get("ok")]
+                if not place or not ok or any(m in linked for m in members):
+                    if place and any(m in linked for m in members):
+                        warnings.append(f"{', '.join(members)}: linked by part() references - kept in place")
+                    for m in members:
+                        moves[m] = (0.0, 0.0)
+                    continue
+                lo = [min(infos[m]["bbox_min"][k] for m in ok) for k in range(2)]
+                hi = [max(infos[m]["bbox_max"][k] for m in ok) for k in range(2)]
+                w, d = hi[0] - lo[0], hi[1] - lo[1]
+                best = None
+                if free(lo[0], lo[1], hi[0], hi[1]):
+                    best = (0.0, 0.0)
+                else:
+                    step = 2.5
+                    nx, ny = int((2 * half_w - w) // step), int((2 * half_d - d) // step)
+                    for ix in range(nx + 1):
+                        x0 = -half_w + ix * step
+                        for iy in range(ny + 1):
+                            y0 = -half_d + iy * step
+                            if free(x0, y0, x0 + w, y0 + d):
+                                dx, dy = x0 - lo[0], y0 - lo[1]
+                                if best is None or dx * dx + dy * dy < best[0] ** 2 + best[1] ** 2:
+                                    best = (dx, dy)
+                    if best is None:
+                        warnings.append(f"{', '.join(members)}: no free space on plate {plate} - kept the "
+                                        f"position, so it may overlap other parts (Arrange, or move it by hand)")
+                        best = (0.0, 0.0)
+                for m in members:
+                    moves[m] = best
+                lo2 = (lo[0] + best[0], lo[1] + best[1])
+                obstacles.append((lo2[0] - margin, lo2[1] - margin, lo2[0] + w + margin, lo2[1] + d + margin))
+            for p in self.parts:
+                if p["name"] not in moves:
+                    continue
+                dx, dy = moves[p["name"]]
+                loc = list(p.get("location") or [0] * 6)
+                loc[0] = round(loc[0] + dx, 3)
+                loc[1] = round(loc[1] + dy, 3)
+                p["location"] = loc
+                p["plate"] = plate
+            self.save()
+            return {"plate": plate, "plates": self.plate_count,
+                    "moved": {n: [round(v, 2) for v in moves[n]] for n in names}, "warnings": warnings}
+
     # ---- checkpoints (full project snapshots: parts, params, code, meshes - not parameter presets)
     def _checkpoint_dir(self, name: str) -> Path:
         return self.dir / "checkpoints" / slugify(name)

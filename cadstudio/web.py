@@ -280,6 +280,28 @@ def put_part(name: str, body: dict = Body(...)):
     return proj.summary()
 
 
+PART_FIELDS = ("code", "color", "filament", "visible", "export", "location", "scale", "note", "type", "plate")
+
+
+@app.post("/api/parts/batch")
+def batch_parts(body: dict = Body(...)):
+    """Update several parts at once (group move in the editor, group undo): {"updates": [{"name", ...fields}]}."""
+    proj = _proj()
+    for u in body.get("updates") or []:
+        proj.find(u["name"])
+    for u in body.get("updates") or []:
+        proj.upsert_part(u["name"], **{k: u[k] for k in PART_FIELDS if k in u})
+    return proj.summary()
+
+
+@app.post("/api/parts/move_to_plate")
+def move_parts_to_plate(body: dict = Body(...)):
+    proj = _proj()
+    res = proj.move_to_plate(list(body.get("names") or []), int(body.get("plate", 1)),
+                             place=bool(body.get("place", True)))
+    return {"move": res, **proj.summary()}
+
+
 @app.delete("/api/parts/{name}")
 def del_part(name: str):
     proj = _proj()
