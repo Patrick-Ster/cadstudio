@@ -8,7 +8,9 @@ import { applyI18n, LANG, setLang, t } from "./i18n.js";
 // ------------------------------------------------------------------ state
 const S = {
   project: null,          // summary from server
-  selected: null,         // part name
+  selected: null,         // part name (the one shown in the inspector and carrying the gizmo)
+  extra: new Set(),       // further selected parts (Ctrl/Shift+click, box select) - moved along with `selected`
+  box: false,             // box-select mode: dragging in the viewport draws a selection rectangle
   meshes: new Map(),      // name -> {key, mesh, edges}
   xray: false, edges: true, bed: true, move: false, resize: false, rotate: false, overhangs: false,
   measure: false, measurePoints: [], measureDist: null,
@@ -113,6 +115,14 @@ tc.addEventListener("dragging-changed", (e) => {
     else commitMove();
   }
 });
+// moving with the arrows drags the other selected parts along
+tc.addEventListener("objectChange", () => {
+  if (tc.getMode() !== "translate" || !tc.object || !S.extra.size) return;
+  const d = tc.object.position.clone().sub(tc.object.userData.base);
+  for (const n of S.extra) {
+    const m = S.meshes.get(n); if (m && m.mesh.userData.base) m.mesh.position.copy(m.mesh.userData.base).add(d);
+  }
+});
 // hold Shift while dragging a gizmo handle to snap to coarse steps
 window.addEventListener("keydown", (e) => {
   if (e.key === "Shift") { tc.setTranslationSnap(10); tc.setRotationSnap(THREE.MathUtils.degToRad(15)); tc.setScaleSnap(0.1); }
@@ -140,8 +150,47 @@ renderer.domElement.addEventListener("pointerup", (e) => {
   const hits = ray.intersectObjects([...pool.values()].map((m) => m.mesh).filter((m) => m.visible));
   if (S.measure) { if (hits.length) addMeasurePoint(hits[0].point); return; }
   if (S.asm) return;  // assembly items aren't editable parts
-  select(hits.length ? hits[0].object.userData.name : null);
+  const name = hits.length ? hits[0].object.userData.name : null;
+  if (e.ctrlKey || e.metaKey || e.shiftKey) { if (name) toggleSelect(name); return; }
+  select(name);
 });
+
+// box select: drag a rectangle (box mode, or Alt+drag) - parts whose centre falls inside are selected;
+// Ctrl/Shift adds to the current selection. Captured on the viewport so the orbit controls don't see it.
+const boxEl = document.createElement("div"); boxEl.id = "selBox"; boxEl.className = "hidden"; vp.appendChild(boxEl);
+vp.addEventListener("pointerdown", (e) => {
+  if (e.target !== renderer.domElement || e.button !== 0 || S.asm || S.measure) return;
+  if (!S.box && !e.altKey) return;
+  if (tc.object && tc.axis) return;  // grabbing a gizmo handle
+  e.stopPropagation(); e.preventDefault(); downAt = null;
+  const r = vp.getBoundingClientRect(); const x0 = e.clientX - r.left, y0 = e.clientY - r.top;
+  const add = e.ctrlKey || e.metaKey || e.shiftKey;
+  const draw = (x1, y1) => {
+    Object.assign(boxEl.style, { left: Math.min(x0, x1) + "px", top: Math.min(y0, y1) + "px",
+      width: Math.abs(x1 - x0) + "px", height: Math.abs(y1 - y0) + "px" });
+  };
+  draw(x0, y0); boxEl.classList.remove("hidden");
+  const move = (ev) => draw(ev.clientX - r.left, ev.clientY - r.top);
+  const up = (ev) => {
+    window.removeEventListener("pointermove", move, true); window.removeEventListener("pointerup", up, true);
+    boxEl.classList.add("hidden");
+    const x1 = ev.clientX - r.left, y1 = ev.clientY - r.top;
+    if (Math.hypot(x1 - x0, y1 - y0) < 4) { if (!add) select(null); return; }
+    const [lx, hx, ly, hy] = [Math.min(x0, x1), Math.max(x0, x1), Math.min(y0, y1), Math.max(y0, y1)];
+    const cw = renderer.domElement.clientWidth, chh = renderer.domElement.clientHeight;
+    const cr = renderer.domElement.getBoundingClientRect();
+    const inside = [];
+    for (const p of S.project.parts) {
+      const m = S.meshes.get(p.name); if (!m || !m.mesh.visible) continue;
+      const c = new THREE.Box3().setFromObject(m.mesh).getCenter(new THREE.Vector3()).project(camera);
+      if (c.z > 1) continue;
+      const sx = (c.x + 1) / 2 * cw + (cr.left - r.left), sy = (1 - c.y) / 2 * chh + (cr.top - r.top);
+      if (sx >= lx && sx <= hx && sy >= ly && sy <= hy) inside.push(p.name);
+    }
+    setSelection(add ? [...selNames(), ...inside.filter((n) => !selNames().includes(n))] : inside);
+  };
+  window.addEventListener("pointermove", move, true); window.addEventListener("pointerup", up, true);
+}, true);
 
 // double-click: zoom in on that spot and orbit around it (a part is framed; a point on a bed becomes the centre)
 renderer.domElement.addEventListener("dblclick", (e) => {
@@ -393,6 +442,7 @@ function syncSceneProps() {
     applyOverhangColors(m, p.color);
     m.edges.visible = S.edges;
     if (p.name === S.selected) m.mesh.material.emissive = new THREE.Color(0x3a1d05);
+    else if (S.extra.has(p.name)) m.mesh.material.emissive = new THREE.Color(0x3a1d05);
   }
   bedGroup.visible = S.bed && !S.asm;
   partsGroup.visible = !S.asm;
@@ -499,13 +549,37 @@ function attachGizmo() {
     tc.setMode(S.rotate ? "rotate" : S.resize ? "scale" : "translate");
   } else tc.detach();
 }
+// the bed whose area contains world point (x, y), or 0
+function plateAt(pt) {
+  const bed = S.project.bed || [250, 250, 250];
+  for (let i = 1; i <= plateCount(); i++) {
+    const o = plateOrigin(i);
+    if (Math.abs(pt.x - o.x) <= bed[0] / 2 && Math.abs(pt.y - o.y) <= bed[1] / 2) return i;
+  }
+  return 0;
+}
 async function commitMove() {
   const obj = tc.object; if (!obj) return;
-  const name = obj.userData.name; const p = S.project.parts.find((q) => q.name === name);
+  const name = obj.userData.name;
   const d = obj.position.clone().sub(obj.userData.base); if (d.lengthSq() < 1e-9) return;
-  const loc = [...p.location]; loc[0] += +d.x.toFixed(2); loc[1] += +d.y.toFixed(2); loc[2] += +d.z.toFixed(2);
-  pushUndo(name); await savePart(name, { location: loc });
-  // the mesh is reloaded from the server with the new location baked in
+  // dropped on another bed? then the whole selection moves to that bed (positions kept relative to it)
+  const p0 = S.project.parts.find((q) => q.name === name);
+  const target = plateAt(new THREE.Box3().setFromObject(obj).getCenter(new THREE.Vector3())) || partPlate(p0);
+  const names = selNames().includes(name) ? selNames() : [name];
+  const updates = names.map((n) => {
+    const p = S.project.parts.find((q) => q.name === n);
+    const shift = plateOrigin(partPlate(p)).sub(plateOrigin(target));
+    const loc = [...p.location];
+    loc[0] = +(loc[0] + d.x + shift.x).toFixed(2); loc[1] = +(loc[1] + d.y + shift.y).toFixed(2);
+    loc[2] = +(loc[2] + d.z).toFixed(2);
+    return { name: n, location: loc, plate: target };
+  });
+  pushUndo(names);
+  try { await apply(await api("/api/parts/batch", { method: "POST", body: JSON.stringify({ updates }) })); }
+  catch (e) { toast(e.message, "err"); }
+  if (target !== partPlate(p0) && S.plate && S.plate !== target) showPlate(target, false);
+  else renderPlates();
+  // the meshes are reloaded from the server with the new location baked in
 }
 async function commitResize() {
   const obj = tc.object; if (!obj) return;
@@ -619,7 +693,7 @@ function renderParts() {
   const box = $("#parts"); box.innerHTML = "";
   for (const p of S.project.parts) {
     const d = document.createElement("div");
-    d.className = "part" + (p.name === S.selected ? " sel" : "") + (p.visible ? "" : " hidden");
+    d.className = "part" + (p.name === S.selected ? " sel" : S.extra.has(p.name) ? " sel2" : "") + (p.visible ? "" : " hidden");
     d.innerHTML = `<span class="eye ${p.visible ? "" : "off"}" title="${t("parts.visible")}">👁</span>
       <span class="sw" style="background:${p.color}"></span>
       <span class="nm">${p.name}</span>
@@ -630,6 +704,7 @@ function renderParts() {
     if (!onShownPlate(p)) d.style.opacity = 0.5;
     d.onclick = (e) => {
       if (e.target.classList.contains("eye")) return;
+      if (e.ctrlKey || e.metaKey || e.shiftKey) { toggleSelect(p.name); return; }
       if (!onShownPlate(p)) showPlate(partPlate(p), false);  // selecting a part on another bed switches to it
       select(p.name);
     };
@@ -751,12 +826,7 @@ function renderInspector(force = false) {
     $("#pName").onchange = (e) => savePart(p.name, { new_name: e.target.value.trim() }, e.target.value.trim());
     $("#pColor").onchange = (e) => { pushUndo(S.selected); savePart(S.selected, { color: e.target.value }); };
     $("#pFilament").onchange = (e) => { pushUndo(S.selected); savePart(S.selected, { filament: +e.target.value }); };
-    $("#pPlate").onchange = async (e) => {
-      const k = +e.target.value; pushUndo(S.selected);
-      const follow = !!S.plate;
-      await savePart(S.selected, { plate: k });
-      if (follow) showPlate(k); else renderPlates();  // follow the part to its new bed
-    };
+    $("#pPlate").onchange = (e) => moveToPlate(selNames(), +e.target.value);  // the bed follows the parts
     $("#pVisible").onchange = (e) => { pushUndo(S.selected); savePart(S.selected, { visible: e.target.checked }); };
     $("#pExport").onchange = (e) => { pushUndo(S.selected); savePart(S.selected, { export: e.target.checked }); };
     ins.querySelectorAll("[data-i]").forEach((inp) => inp.onchange = () => {
@@ -845,25 +915,29 @@ function refreshUndoButtons() {
   if ($("#btnUndo")) $("#btnUndo").disabled = undoStack.length === 0;
   if ($("#btnRedo")) $("#btnRedo").disabled = redoStack.length === 0;
 }
-function pushUndo(name) {
-  const snap = snapshotPart(name); if (!snap) return;
-  undoStack.push({ name, snap });
+// an undo entry is a list of {name, snap} - several parts for a group move
+function pushUndo(names) {
+  const entry = (Array.isArray(names) ? names : [names]).map((name) => ({ name, snap: snapshotPart(name) }))
+    .filter((e) => e.snap);
+  if (!entry.length) return;
+  undoStack.push(entry);
   if (undoStack.length > UNDO_LIMIT) undoStack.shift();
   redoStack.length = 0;
   refreshUndoButtons();
 }
-async function undo() {
-  const entry = undoStack.pop(); if (!entry) return;
-  const cur = snapshotPart(entry.name); if (cur) redoStack.push({ name: entry.name, snap: cur });
-  await savePart(entry.name, entry.snap, null, "keep");
-  refreshUndoButtons();
+async function restoreEntry(entry, other) {
+  other.push(entry.map((e) => ({ name: e.name, snap: snapshotPart(e.name) })).filter((e) => e.snap));
+  if (entry.length === 1) await savePart(entry[0].name, entry[0].snap, null, "keep");
+  else {
+    try {
+      const updates = entry.map((e) => ({ name: e.name, ...e.snap }));
+      await apply(await api("/api/parts/batch", { method: "POST", body: JSON.stringify({ updates }) }), "keep");
+    } catch (e) { toast(e.message, "err"); }
+  }
+  renderPlates(); refreshUndoButtons();
 }
-async function redo() {
-  const entry = redoStack.pop(); if (!entry) return;
-  const cur = snapshotPart(entry.name); if (cur) undoStack.push({ name: entry.name, snap: cur });
-  await savePart(entry.name, entry.snap, null, "keep");
-  refreshUndoButtons();
-}
+async function undo() { const entry = undoStack.pop(); if (entry) await restoreEntry(entry, redoStack); }
+async function redo() { const entry = redoStack.pop(); if (entry) await restoreEntry(entry, undoStack); }
 
 async function savePart(name, body, newSel = null, force = false) {
   try {
@@ -878,8 +952,48 @@ async function savePart(name, body, newSel = null, force = false) {
 function select(name) {
   if (S.dirtyCode && name !== S.selected && !confirm(t("insp.discard"))) return;
   S.dirtyCode = false;
-  S.selected = name;
-  renderParts(); renderInspector(true); syncSceneProps();
+  S.selected = name; S.extra.clear();
+  renderParts(); renderInspector(true); syncSceneProps(); renderSelPanel();
+}
+const selNames = () => (S.selected ? [S.selected, ...S.extra] : []);
+// select several parts; the first becomes the one in the inspector
+function setSelection(names) {
+  names = [...new Set(names)];
+  if (!names.length) { select(null); return; }
+  const primary = names.includes(S.selected) ? S.selected : names[0];
+  if (primary !== S.selected) {
+    if (S.dirtyCode && !confirm(t("insp.discard"))) return;
+    S.dirtyCode = false;
+  }
+  const changed = primary !== S.selected;
+  S.selected = primary; S.extra = new Set(names.filter((n) => n !== primary));
+  renderParts(); if (changed) renderInspector(true); syncSceneProps(); renderSelPanel();
+}
+function toggleSelect(name) {
+  const cur = selNames();
+  setSelection(cur.includes(name) ? cur.filter((n) => n !== name) : [...cur, name]);
+}
+function renderSelPanel() {
+  const names = selNames(); const panel = $("#selPanel");
+  panel.classList.toggle("hidden", names.length < 2 || S.asm);
+  if (names.length < 2) return;
+  $("#selCount").textContent = t("sel.count", { n: names.length });
+  const ps = $("#selPlate"); const n = plateCount(); const keep = ps.value;
+  ps.innerHTML = "";
+  for (let i = 1; i <= n + 1; i++) ps.add(new Option(t("plates.plate", { i }) + (i > n ? " ＋" : ""), i));
+  const plates = new Set(names.map((q) => partPlate(S.project.parts.find((p) => p.name === q) || {})));
+  ps.value = keep && +keep <= n + 1 ? keep : (plates.size === 1 ? [...plates][0] : 1);
+}
+// move parts to another bed: the server puts them (as a block) on the nearest free spot there
+async function moveToPlate(names, k) {
+  pushUndo(names);
+  try {
+    const res = await api("/api/parts/move_to_plate", { method: "POST", body: JSON.stringify({ names, plate: k }) });
+    await apply(res);
+    for (const w of res.move.warnings || []) toast(w, "err", 9000);
+    if (S.plate && S.plate !== k) showPlate(k); else renderPlates();
+    toast(t("sel.moved", { n: names.length, i: k }));
+  } catch (e) { toast(e.message, "err", 9000); }
 }
 
 // ------------------------------------------------------------------ apply server state
@@ -889,11 +1003,12 @@ function apply(summary, force = false) {
     const first = !S.project || S.project.name !== summary.name;
     S.project = summary;
     if (S.selected && !summary.parts.find((p) => p.name === S.selected)) S.selected = null;
+    for (const n of [...S.extra]) if (!S.selected || !summary.parts.find((p) => p.name === n)) S.extra.delete(n);
     await Promise.all([...summary.parts.map(loadMesh), ...(summary.assembly || []).map(loadAsmMesh)]);
     if (S.plate > plateCount()) S.plate = 0;
     renderAsm();
     renderParams(); renderParts(); renderInspector(force); syncSceneProps(); renderCheckpoints(); renderPlates();
-    renderPrintSettings();
+    renderPrintSettings(); renderSelPanel();
     if (document.activeElement !== $("#notes")) $("#notes").value = summary.notes || "";
     if (document.activeElement !== $("#common")) { $("#common").value = summary.common || ""; S.dirtyCommon = false; $("#commonRun").classList.remove("dirty"); }
     document.title = `CAD-Studio · ${summary.name}`;
@@ -1070,6 +1185,11 @@ function showPlate(k, focus = true) {
   S.plate = plateCount() > 1 ? k : 0;
   const sel = S.selected && S.project.parts.find((q) => q.name === S.selected);
   if (sel && !onShownPlate(sel)) { S.selected = null; renderInspector(); }
+  for (const n of [...S.extra]) {
+    const q = S.project.parts.find((p) => p.name === n);
+    if (!S.selected || !q || !onShownPlate(q)) S.extra.delete(n);
+  }
+  renderSelPanel();
   renderParts(); syncSceneProps(); renderPlates();
   if (focus) setView("fit");
 }
@@ -1121,6 +1241,9 @@ $("#toggleClip").onclick = (e) => {
 $("#clipSlider").oninput = updateClipPlane;
 $("#clipAxis").onchange = (e) => { S.clipAxis = e.target.value; updateClipPlane(); };
 $("#clipFlip").onclick = () => { S.clipFlip = !S.clipFlip; updateClipPlane(); };
+$("#toggleBox").onclick = (e) => { S.box = !S.box; e.currentTarget.classList.toggle("on", S.box); };
+$("#selMove").onclick = () => moveToPlate(selNames(), +$("#selPlate").value);
+$("#selClear").onclick = () => select(null);
 $("#btnUndo").onclick = undo;
 $("#btnRedo").onclick = redo;
 $("#toggleMove").onclick = () => setGizmoMode("move");
@@ -1143,6 +1266,11 @@ window.addEventListener("keydown", (e) => {
   if (e.key === "PageDown" || e.key === "]") { e.preventDefault(); stepPlate(1); }
   if (e.key === "F" && S.selected) focusPart(S.selected);
   if (e.key === "Escape") { select(null); if (S.measure) clearMeasure(); }
+  if (e.key === "b" && !e.ctrlKey && !e.metaKey) $("#toggleBox").click();
+  if ((e.key === "a" || e.key === "A") && (e.ctrlKey || e.metaKey) && !S.asm) {
+    e.preventDefault();
+    setSelection(S.project.parts.filter((p) => p.visible && p.info.ok && onShownPlate(p)).map((p) => p.name));
+  }
   if (e.key === "Delete" && S.selected) $("#pDel")?.click();
   if ((e.key === "z" || e.key === "Z") && (e.ctrlKey || e.metaKey)) { e.preventDefault(); e.shiftKey ? redo() : undo(); }
   if (e.key === "d" && (e.ctrlKey || e.metaKey) && S.selected) { e.preventDefault(); $("#pDup")?.click(); }

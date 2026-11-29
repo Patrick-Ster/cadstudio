@@ -5,6 +5,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-11-29
+
+### Added
+- Select several parts: Ctrl/Shift+click in the 3D view or the parts list, a selection box (⬚ Select / `B`, or
+  Alt+drag), Ctrl+A for everything on the shown bed. A bar shows the count with "Move to bed".
+- Move parts to another bed as a group: "Move to bed" (and the inspector's bed list) puts them on the free spot
+  of that bed closest to where they were, keeping their positions relative to each other. Or drag the selection
+  with ✥ Move and drop it on another bed - it is then assigned to that bed (before, a dragged part stayed on its
+  old bed). Undo restores the whole group.
+- MCP tool `move_to_plate(names, plate)` and REST `POST /api/parts/move_to_plate`, `POST /api/parts/batch`.
+
 ## [0.13.0] - 2026-11-28
 
 ### Added
