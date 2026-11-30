@@ -5,6 +5,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ## [Unreleased]
 
+## [0.14.1] - 2026-11-30
+
+### Changed
+- The GitHub account moved from `allard-code` to `Patrick-Ster`: repository links, the Claude Code plugin
+  marketplace (`/plugin marketplace add Patrick-Ster/cadstudio`), the Docker image (`ghcr.io/patrick-ster/cadstudio`)
+  and the default update-check repository now use the new name. Old links keep working via GitHub's redirect.
+
 ## [0.14.0] - 2026-11-29
 
 ### Added
@@ -286,7 +293,7 @@ First public release.
 - Licensed under GPL-3.0-or-later.
 - English as the project language; the editor UI is available in English and Dutch (EN/NL switch, remembers your choice).
 - Test suite (model, export, render, web/auth, MCP over HTTP) and CI on Python 3.11–3.13 with MCP SDK 1.x and 2.x.
-- Docker image smoke test in CI; releases create versioned images (`ghcr.io/allard-code/cadstudio:0.3.0`) and a GitHub Release.
+- Docker image smoke test in CI; releases create versioned images (`ghcr.io/patrick-ster/cadstudio:0.3.0`) and a GitHub Release.
 - Contributing guide, security policy, issue and pull request templates.
 
 ### Fixed
@@ -302,7 +309,7 @@ First public release.
 - Docker image and `docker-compose.yml`; editor and MCP (streamable HTTP on `/mcp`) in one process.
 - Token authentication (`CADSTUDIO_TOKEN`) via Bearer header, `x-api-key`, login cookie or `?token=`.
 - Signed, expiring download links for exports; inbox folder and `list_inbox` / `import_mesh(url=...)`.
-- Claude Code plugin (`/plugin marketplace add allard-code/cadstudio`) with a `cad-design` skill.
+- Claude Code plugin (`/plugin marketplace add Patrick-Ster/cadstudio`) with a `cad-design` skill.
 - Watertight meshes (vertex welding) and a watertight check in the build info.
 
 ## [0.1.0] - 2026-11-19
@@ -313,7 +320,7 @@ First public release.
 - MCP server (stdio) with tools for modelling, measuring, rendering previews and exporting.
 - Multi-colour 3MF export for Orca/Bambu/Anycubic and PrusaSlicer, plus STL and STEP.
 
-[Unreleased]: https://github.com/allard-code/cadstudio/compare/v0.4.1...HEAD
-[0.4.1]: https://github.com/allard-code/cadstudio/releases/tag/v0.4.1
-[0.4.0]: https://github.com/allard-code/cadstudio/releases/tag/v0.4.0
-[0.3.0]: https://github.com/allard-code/cadstudio/releases/tag/v0.3.0
+[Unreleased]: https://github.com/Patrick-Ster/cadstudio/compare/v0.4.1...HEAD
+[0.4.1]: https://github.com/Patrick-Ster/cadstudio/releases/tag/v0.4.1
+[0.4.0]: https://github.com/Patrick-Ster/cadstudio/releases/tag/v0.4.0
+[0.3.0]: https://github.com/Patrick-Ster/cadstudio/releases/tag/v0.3.0

@@ -69,7 +69,7 @@ def slice_plate(proj: P.Project, plate: int = 1, materials: list[str] | None = N
 
     if not slicer.available():
         return {"ok": False, "error": "OrcaSlicer is not available on this server. It is bundled in the Docker "
-                                      "image (ghcr.io/allard-code/cadstudio); a local install needs CADSTUDIO_ORCA."}
+                                      "image (ghcr.io/patrick-ster/cadstudio); a local install needs CADSTUDIO_ORCA."}
     try:
         slots = sorted({int(s["filament"]) for s, _, _ in P.exportable_meshes(proj, None, plate=plate)})
         here = PS.normalize(overrides)  # this slice only, on top of the project's print settings

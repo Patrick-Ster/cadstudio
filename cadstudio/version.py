@@ -3,7 +3,7 @@
 
 The Docker image gets the commit and build date as build args (CADSTUDIO_COMMIT, CADSTUDIO_BUILD_DATE).
 The update check asks GitHub for the newest commit on the default branch of CADSTUDIO_UPDATE_REPO
-(default allard-code/cadstudio), cached for an hour; set CADSTUDIO_UPDATE_CHECK=0 to turn it off.
+(default Patrick-Ster/cadstudio), cached for an hour; set CADSTUDIO_UPDATE_CHECK=0 to turn it off.
 """
 from __future__ import annotations
 
@@ -41,7 +41,7 @@ def latest(force: bool = False) -> dict | None:
     with _LOCK:
         if not force and _CACHE["data"] is not None and time.time() - _CACHE["at"] < _TTL:
             return _CACHE["data"]
-    repo = os.environ.get("CADSTUDIO_UPDATE_REPO", "allard-code/cadstudio")
+    repo = os.environ.get("CADSTUDIO_UPDATE_REPO", "Patrick-Ster/cadstudio")
     try:
         data = _latest_commit(repo)
     except Exception as e:  # offline, rate limited, ...: report it, don't fail the page

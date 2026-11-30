@@ -5,7 +5,7 @@ Thanks for helping out! Bug reports, ideas, translations and pull requests are a
 ## Development setup
 
 ```bash
-git clone https://github.com/allard-code/cadstudio.git && cd cadstudio
+git clone https://github.com/Patrick-Ster/cadstudio.git && cd cadstudio
 python -m venv .venv && . .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -e ".[dev]"
 python -m cadstudio web                              # editor + MCP on http://127.0.0.1:8765

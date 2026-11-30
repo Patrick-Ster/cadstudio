@@ -4,7 +4,7 @@ services:
   cadstudio:
     build: .
     # Or, without building yourself:
-    # image: ghcr.io/allard-code/cadstudio:latest
+    # image: ghcr.io/patrick-ster/cadstudio:latest
     container_name: cadstudio
     restart: unless-stopped
     ports:

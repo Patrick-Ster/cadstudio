@@ -1,8 +1,8 @@
 {
   "name": "cadstudio",
   "owner": {
-    "name": "allard-code",
-    "url": "https://github.com/allard-code"
+    "name": "Patrick-Ster",
+    "url": "https://github.com/Patrick-Ster"
   },
   "metadata": {
     "description": "CAD-Studio: parametric CAD + multi-colour 3MF export for Claude via MCP"

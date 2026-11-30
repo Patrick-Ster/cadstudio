@@ -18,7 +18,7 @@
 ## Snel starten (Docker)
 
 ```bash
-git clone https://github.com/allard-code/cadstudio.git && cd cadstudio
+git clone https://github.com/Patrick-Ster/cadstudio.git && cd cadstudio
 cp .env.example .env
 python3 -c "import secrets; print(secrets.token_urlsafe(32))"   # zet dit in .env als CADSTUDIO_TOKEN
 docker compose up -d --build
@@ -26,7 +26,7 @@ docker compose up -d --build
 
 Open `http://<host>:8765` en log in met het token.
 
-**Zonder zelf te bouwen:** gebruik de kant-en-klare image `ghcr.io/allard-code/cadstudio:latest`. Vervang `build: .` door `image: ...` in de compose; dat werkt ook als Portainer-stack.
+**Zonder zelf te bouwen:** gebruik de kant-en-klare image `ghcr.io/patrick-ster/cadstudio:latest`. Vervang `build: .` door `image: ...` in de compose; dat werkt ook als Portainer-stack.
 
 Alles staat in `./data`:
 
@@ -39,7 +39,7 @@ Alles staat in `./data`:
 
 **Claude Code (plugin):**
 ```
-/plugin marketplace add allard-code/cadstudio
+/plugin marketplace add Patrick-Ster/cadstudio
 /plugin install cad-studio@cadstudio
 ```
 Claude Code vraagt dan om je server-URL en het token.

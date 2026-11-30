@@ -16,6 +16,6 @@ Security fixes are made for the latest release.
 
 ## Reporting a vulnerability
 
-Please report vulnerabilities privately via GitHub's **[Report a vulnerability](https://github.com/allard-code/cadstudio/security/advisories/new)** (Security → Advisories). Don't open a public issue.
+Please report vulnerabilities privately via GitHub's **[Report a vulnerability](https://github.com/Patrick-Ster/cadstudio/security/advisories/new)** (Security → Advisories). Don't open a public issue.
 
 Please include the version, how you run CAD-Studio and steps to reproduce. You can expect a first response within a week.

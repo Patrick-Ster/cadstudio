@@ -1,7 +1,7 @@
 # CAD-Studio
 
-[![CI](https://github.com/allard-code/cadstudio/actions/workflows/ci.yml/badge.svg)](https://github.com/allard-code/cadstudio/actions/workflows/ci.yml)
-[![Docker](https://github.com/allard-code/cadstudio/actions/workflows/docker-publish.yml/badge.svg)](https://github.com/allard-code/cadstudio/pkgs/container/cadstudio)
+[![CI](https://github.com/Patrick-Ster/cadstudio/actions/workflows/ci.yml/badge.svg)](https://github.com/Patrick-Ster/cadstudio/actions/workflows/ci.yml)
+[![Docker](https://github.com/Patrick-Ster/cadstudio/actions/workflows/docker-publish.yml/badge.svg)](https://github.com/Patrick-Ster/cadstudio/pkgs/container/cadstudio)
 [![License: GPL v3+](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](LICENSE)
 
 🇳🇱 [Nederlandse versie](README.nl.md)
@@ -30,7 +30,7 @@
 ## Quick start (Docker)
 
 ```bash
-git clone https://github.com/allard-code/cadstudio.git && cd cadstudio
+git clone https://github.com/Patrick-Ster/cadstudio.git && cd cadstudio
 cp .env.example .env
 python3 -c "import secrets; print(secrets.token_urlsafe(32))"   # put this in .env as CADSTUDIO_TOKEN
 docker compose up -d --build
@@ -38,7 +38,7 @@ docker compose up -d --build
 
 Open `http://<host>:8765` and sign in with the token.
 
-**Without building yourself:** use the prebuilt image `ghcr.io/allard-code/cadstudio:latest`. Replace `build: .` with `image: ...` in `docker-compose.yml`; this also works as a Portainer stack.
+**Without building yourself:** use the prebuilt image `ghcr.io/patrick-ster/cadstudio:latest`. Replace `build: .` with `image: ...` in `docker-compose.yml`; this also works as a Portainer stack.
 
 | Variable | Default | Purpose |
 |---|---|---|
@@ -61,7 +61,7 @@ data/inbox/                            drop STL/3MF files here to import them
 ### Claude Code – plugin (recommended)
 
 ```
-/plugin marketplace add allard-code/cadstudio
+/plugin marketplace add Patrick-Ster/cadstudio
 /plugin install cad-studio@cadstudio
 ```
 

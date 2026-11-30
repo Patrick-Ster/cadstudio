@@ -3,12 +3,12 @@
   "version": "0.4.0",
   "description": "Design 3D-printable parts with Claude on your own CAD-Studio server, with export to multi-colour 3MF (Orca / Bambu / Anycubic / Prusa slicers).",
   "author": {
-    "name": "allard-code"
+    "name": "Patrick-Ster"
   },
-  "homepage": "https://github.com/allard-code/cadstudio",
-  "repository": "https://github.com/allard-code/cadstudio",
+  "homepage": "https://github.com/Patrick-Ster/cadstudio",
+  "repository": "https://github.com/Patrick-Ster/cadstudio",
   "license": "GPL-3.0-or-later",
-  "privacyPolicyUrl": "https://github.com/allard-code/cadstudio/blob/main/PRIVACY.md",
+  "privacyPolicyUrl": "https://github.com/Patrick-Ster/cadstudio/blob/main/PRIVACY.md",
   "userConfig": {
     "server_url": {
       "type": "string",

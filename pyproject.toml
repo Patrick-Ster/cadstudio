@@ -4,12 +4,12 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "cadstudio"
-version = "0.14.0"
+version = "0.14.1"
 description = "Parametric CAD editor + MCP server for Claude, with multi-colour 3MF export for Orca/Bambu/Anycubic/Prusa slicers"
 readme = "README.md"
 license = "GPL-3.0-or-later"
 license-files = ["LICENSE"]
-authors = [{ name = "allard-code" }]
+authors = [{ name = "Patrick-Ster" }]
 requires-python = ">=3.11"
 keywords = ["cad", "3d-printing", "mcp", "claude", "build123d", "3mf", "multi-material", "orcaslicer"]
 classifiers = [
@@ -38,9 +38,9 @@ dependencies = [
 dev = ["pytest>=8", "httpx", "ruff"]
 
 [project.urls]
-Homepage = "https://github.com/allard-code/cadstudio"
-Issues = "https://github.com/allard-code/cadstudio/issues"
-Changelog = "https://github.com/allard-code/cadstudio/blob/main/CHANGELOG.md"
+Homepage = "https://github.com/Patrick-Ster/cadstudio"
+Issues = "https://github.com/Patrick-Ster/cadstudio/issues"
+Changelog = "https://github.com/Patrick-Ster/cadstudio/blob/main/CHANGELOG.md"
 
 [project.scripts]
 cadstudio = "cadstudio.__main__:main"
